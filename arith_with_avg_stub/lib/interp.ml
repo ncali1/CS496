@@ -28,16 +28,18 @@ let rec eval_expr : expr -> int result =
   | Abs(e) ->
     eval_expr e >>= fun n ->
     return (abs n)
-  |Avg([]) ->
-    return error "wrong"
+  | Avg([]) ->
+    error "avg: empty list"
   | Avg(es) ->
-    eval_exprs es >>= fun n ->
-    return (avg es)
+    (* Evaluate every argument, then average the resulting numbers
+       (integer division, like Div) *)
+    eval_exprs es >>= fun ns ->
+    return (List.fold_left (+) 0 ns / List.length ns)
 and
   eval_exprs : expr list -> (int list) result  =
   fun es ->
   match es with
-  | [] -> [] 
+  | [] -> return []
   | h::t -> 
     eval_expr h >>= fun i ->
     eval_exprs t >>= fun l ->

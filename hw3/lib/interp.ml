@@ -35,7 +35,7 @@ let rec eval_expr : expr -> exp_val ea_result = fun e ->
     int_of_numVal >>= fun n1 ->
     eval_expr e2 >>=
     int_of_numVal >>= fun n2 ->
-    if n2==0
+    if n2=0
     then error "Division by zero"
     else return @@ NumVal (n1/n2)
   | Let(id,def,body) ->
@@ -80,22 +80,39 @@ let rec eval_expr : expr -> exp_val ea_result = fun e ->
   | Tl(e1) ->  
     eval_expr e1 >>=
     list_of_listVal >>= fun l ->
-    if (List.length l) == 0
+    if l = []
     then error "empty list"
     else return @@ (ListVal (List.tl l))   
-  | Record(fs) -> 
-    failwith"implement me"
-  | Proj(e,id) ->  
-    failwith"implement me"
-  | IsEmpty(e1) ->  
-    eval_expr e1 >>= tree_of_treeVal >>= fun n1 ->
-    match n1 with 
-    | _-> return @@ BoolVal(false)
-    | Empty -> return @@ BoolVal(true)
-  | EmptyList ->  return @@ (ListVal [])
-  | EmptyTree ->  
+  | Record(fs) ->
+    (* Evaluate every field; reject duplicate field names *)
+    let ids = List.map fst fs in
+    if List.length ids <> List.length (List.sort_uniq compare ids)
+    then error "Record: duplicate fields"
+    else
+      map (fun (_,(_,e)) -> eval_expr e) fs >>= fun evs ->
+      return @@ RecordVal (List.combine ids evs)
+  | Proj(e,id) ->
+    eval_expr e >>=
+    fields_of_recordVal >>= fun fs ->
+    (match List.assoc_opt id fs with
+     | Some ev -> return ev
+     | None -> error ("Proj: field " ^ id ^ " does not exist"))
+  | IsEmpty(e1) ->
+    (* empty? works on both lists and trees. The old match had no
+       begin/end, so it swallowed every case after it (a compile error),
+       and its "_" case came first, so it could never return true. *)
+    eval_expr e1 >>= fun v ->
+    begin
+      match v with
+      | ListVal l -> return @@ BoolVal (l = [])
+      | TreeVal Empty -> return @@ BoolVal true
+      | TreeVal _ -> return @@ BoolVal false
+      | _ -> error "Expected a list or tree!"
+    end
+  | EmptyList _ ->  return @@ (ListVal [])
+  | EmptyTree _ ->
     return @@ (TreeVal Empty)
-  | Node(e1,lte,rte) -> 
+  | Node(e1,lte,rte) ->
     eval_expr e1 >>= fun n ->
     eval_expr lte >>=
     tree_of_treeVal >>= fun lt ->
@@ -116,8 +133,15 @@ let rec eval_expr : expr -> exp_val ea_result = fun e ->
     eval_expr nodecase >>= fun n ->
     return n
     end
-  | Tuple(es) -> failwith "implement me"
-  | Untuple(ids,e1,e2) -> failwith "implement me" 
+  | Tuple(es) ->
+    map eval_expr es >>= fun evs ->
+    return @@ TupleVal evs
+  | Untuple(ids,e1,e2) ->
+    (* Bind each id to the matching tuple component, then evaluate e2 *)
+    eval_expr e1 >>=
+    tuple_of_tupleVal >>= fun evs ->
+    extend_env_list ids evs >>+
+    eval_expr e2
   | _ -> failwith "not implemented" 
 
 (** [eval_prog e] evaluates program [e] *)

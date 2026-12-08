@@ -5,5 +5,15 @@ let n_left = { data <= 12; left <= 0; right <= 0}    (* 0 in head signals null *
 in let n_right = { data <= 44; left <= 0; right <= 0}
 in let n_root = { data <= 33; left <= n_left ; right <= n_right }
 in let t1 = { root <= n_root ; size <= 3} 
-in let find_bt = (* complete *)
+in letrec find_bt_helper (node) = proc (x) {
+     (* Binary search tree: go left for smaller keys, right for larger *)
+     if number?(node)
+     then zero?(1)                     (* reached null: not found *)
+     else if (x = node.data)
+     then zero?(0)                     (* found *)
+     else if (x < node.data)
+     then ((find_bt_helper node.left) x)
+     else ((find_bt_helper node.right) x)
+   }
+in let find_bt = proc (t) { proc (x) { ((find_bt_helper t.root) x) } }
 in ((find_bt t1) 12)

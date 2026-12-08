@@ -49,7 +49,7 @@ and
     int_of_numVal >>= fun n1 ->
     eval_expr e2 >>=
     int_of_numVal >>= fun n2 ->
-    if n2==0
+    if n2=0
     then error "Division by zero"
     else return @@ NumVal (n1/n2)
   | Let(v,def,body) ->
@@ -87,7 +87,7 @@ and
   | Pair(e1,e2) ->
     eval_expr e1 >>= fun ev1 ->
     eval_expr e2 >>= fun ev2 ->
-    return PairVal(ev1,ev2)
+    return @@ PairVal(ev1,ev2)
   | Fst(e) ->
     eval_expr e >>=
     pair_of_pairVal >>= fun p ->
@@ -125,24 +125,31 @@ and
     sequence (List.map eval_expr es) >>= fun vs ->
     return (List.hd (List.rev vs))
   | Record(fs) ->
+    let ids = List.map fst fs in
+    if List.length ids <> List.length (List.sort_uniq compare ids)
+    then error "Record: duplicate fields"
+    else
     sequence (List.map process_field fs) >>= fun evs ->
     return (RecordVal (addIds fs evs))
   | Proj(e,id) ->
-    (eval_expr e) >>= fields_of_recordVal >>= fun n1 -> 
-    (let rec aux n1 = 
-      match n1 with
-    | (ids, (bool, expval))::t -> if (ids == id) then
-    (return expval >>= int_of_refVal >>= Store.deref g_store)
-    else (aux t)
-    | [] -> error "Field not found" in (aux n1))
+    (* Strings are compared with =, not == (== is physical equality, so
+       two equal field names were usually treated as different).
+       Only mutable fields hold a reference; immutable ones hold the value
+       itself, so only dereference when the field is mutable. *)
+    (eval_expr e) >>= fields_of_recordVal >>= fun fs ->
+    (match List.assoc_opt id fs with
+     | None -> error "Proj: field does not exist"
+     | Some (true, ev) -> return ev >>= int_of_refVal >>= Store.deref g_store
+     | Some (false, ev) -> return ev)
   | SetField(e1,id,e2) ->
-    (eval_expr e1) >>= fields_of_recordVal >>= fun n1 -> 
-    (let rec aux n1 = 
-      match n1 with
-    | (ids, (bool, expval))::t -> if (ids == id) then
-    (return expval >>= int_of_refVal >>= fun l -> eval_expr e2 >>= Store.set_ref g_store l >>= fun _ -> return UnitVal)
-    else (aux t)
-    | [] -> error "Field not found" in (aux n1))
+    (eval_expr e1) >>= fields_of_recordVal >>= fun fs ->
+    (match List.assoc_opt id fs with
+     | None -> error "Field not found"
+     | Some (false, _) -> error "Field not mutable"
+     | Some (true, ev) ->
+       return ev >>= int_of_refVal >>= fun l ->
+       eval_expr e2 >>= Store.set_ref g_store l >>= fun _ ->
+       return UnitVal)
   | IsNumber(e) ->
     eval_expr e >>= is_numVal >>= fun r -> return (BoolVal (r))
   | Unit -> return UnitVal

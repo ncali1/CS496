@@ -135,29 +135,36 @@ let rec reachable_helper tf start states =
       else reachable_helper tf' start states
 
 
-let rec reachable fa =
-  (* prints out q1, q2, q0 for some reason, dont know what to do to fix it *)
-  let rec holder state s1 =
-      match state with
-      | [] -> [fa.start]
-      | x::y -> if List.mem x s1
-        then holder y s1
-        else x::holder(combine(reachable_helper fa.tf x(List.append state s1)) y ) (List.append [x] s1)
-  in holder (reachable_helper fa.tf fa.start []) [fa.start] 
+let reachable fa =
+  (* Breadth-first search from the start state. Each state is listed once,
+     in the order it is first reached, so the start state comes first
+     (the old version listed it last). *)
+  let rec bfs visited frontier =
+    match frontier with
+    | [] -> List.rev visited
+    | q::rest ->
+      let succs = List.filter_map
+          (fun (q1, _, q2) -> if q1 = q then Some q2 else None) fa.tf in
+      let fresh = List.filter
+          (fun s -> not (List.mem s visited) && not (List.mem s rest)) succs in
+      let fresh = List.sort_uniq compare fresh in
+      bfs (List.rev_append fresh visited) (rest @ fresh)
+  in bfs [fa.start] [fa.start]
+
+
+(* True if some final state can be reached, i.e. the automaton accepts at
+   least one word *)
+let non_empty fa =
+  let r = reachable fa in
+  List.exists (fun q -> List.mem q r) fa.final
 
 
 
-let rec non_empty fa =
-  failwith"not yet"
-  
-  
-
-    
 let rec remove_dead_states fa = 
   let s1 = reachable fa in 
   {
     states = s1;
-    tf = rem_transition_function fa.tf s1;
+    tf = List.filter (fun (q, _, q') -> List.mem q s1 && List.mem q' s1) fa.tf;
     start = fa.start;
     final = rem_state fa.final s1;
   }

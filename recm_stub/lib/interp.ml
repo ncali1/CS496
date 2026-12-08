@@ -74,11 +74,16 @@ and
     return en >>+
     extend_env id ev >>+
     eval_expr e
-  | Letrec([(id,par,_,_,e1)],e2) ->
-    extend_env_rec id par e1 >>+
-    eval_expr e2
+  | Letrec(decs,e2) ->
+    (* Any number of declarations, not just one *)
+    let names = List.map (fun (name,_,_,_,_) -> name) decs in
+    if List.length names <> List.length (List.sort_uniq compare names)
+    then error "Letrec: duplicate function names"
+    else
+      extend_env_rec decs >>+
+      eval_expr e2
   | Record(fs) ->
-    mapM (fun (_,e) -> eval_expr e) fs >>= fun vs ->
+    mapM (fun (_,(_,e)) -> eval_expr e) fs >>= fun vs ->
     return @@ RecordVal (List.map2 (fun (id,_) v -> (id,v)) fs vs) 
   | Proj(e,id) ->
     eval_expr e >>=
