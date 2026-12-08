@@ -34,7 +34,7 @@ let rec dTree_is_perfect tree =
   match tree with
   | Leaf(x) -> true
   | Node(mid,lchild,rchild) -> let lheight = dTree_height lchild in let rheight = dTree_height rchild in
-  if lheight != rheight then false
+  if lheight <> rheight then false (* <> compares values; != is physical inequality *)
   else dTree_is_perfect lchild && dTree_is_perfect rchild
 
 let rec dTree_map f g t =
@@ -45,18 +45,17 @@ let rec dTree_map f g t =
 let rec list_to_tree l =
   match l with 
   | [] -> Leaf(0)
-  | h::t -> 
-  match h with
-  | l -> Node(h, list_to_tree t, list_to_tree t)
+  | h::t -> Node(h, list_to_tree t, list_to_tree t)
 
 let rec replace_leaf_at_help t n x = 
   match n with
   | [] -> Leaf(x)
-  | h::tl -> 
+  | h::tl ->
+  (* The catch-all case used to come first, so every non-empty path failed *)
   match t with
-  | _ -> failwith "Error"
   | Node(mid, lchild, rchild) -> if h = 0 then Node(mid, replace_leaf_at_help lchild tl x, rchild)
   else Node(mid, lchild, replace_leaf_at_help rchild tl x)
+  | Leaf _ -> failwith "replace_leaf_at: path is longer than the tree is deep"
 
 let rec replace_leaf_at t f = 
   match f with

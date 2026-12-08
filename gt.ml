@@ -61,25 +61,25 @@ let rec size t =
   match t with
   | Node(d, l) -> 1 + foldr sum 0 (mapp size l)
 
-(*'a gt -> 'a list list *)
-let paths_to_leaves t =
-  let rec paths_to_leaves_helper t path =
-    match t with
-    | Node(d, []) -> [d :: path]
-    | Node(d, l) ->
-        List.flatten (List.map (fun x -> paths_to_leaves_helper x (d :: path)) l)
-  in paths_to_leaves_helper t []
+(*'a gt -> int list list *)
+(* A path is the list of child positions taken from the root to a leaf, e.g.
+   paths_to_leaves t = [[0]; [1;0;0]; [1;1]; [1;2]]. (The old version listed
+   the node values in reverse instead of the child positions.) *)
+let rec paths_to_leaves t =
+  match t with
+  | Node(_, []) -> [[]]
+  | Node(_, l) ->
+    List.flatten
+      (List.mapi (fun i c -> List.map (fun p -> i :: p) (paths_to_leaves c)) l)
 
 
 (*'a gt -> bool*)
-let rec is_leaf_perfect t =
-  match t with
-  | Node(_, []) -> true
-  | Node(_, l) ->
-    let height_of_children = mapp height l in
-    let is_all_same_height = List.for_all (fun x -> x = List.hd height_of_children) height_of_children in
-    let is_all_leaves = List.for_all (fun x -> size x = 1) l in 
-    is_all_same_height && is_all_leaves
+(* True when every leaf is at the same depth. (The old version also required
+   every child of the root to be a leaf, so any tree deeper than 2 failed.) *)
+let is_leaf_perfect t =
+  match List.map List.length (paths_to_leaves t) with
+  | [] -> true
+  | d::ds -> List.for_all (fun x -> x = d) ds
 
 (*'a gt -> 'a list*)
 let rec preorder (Node(d,ch)) =
@@ -121,6 +121,7 @@ let mirror' t =
   fold (fun i rs -> Node(i, flip(rs))) t
 
 (*'a gt -> int*)
+(* The degree of a tree is the largest number of children any node has
+   (the old version returned 1 + the number of children of the root only) *)
 let degree t =
-  match t with
-  | Node(_, l) -> 1 + List.length l
+  fold (fun _ rs -> List.fold_left max (List.length rs) rs) t

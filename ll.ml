@@ -32,13 +32,27 @@ let rec map =
       helper (n.next)
     in helper ll.head
 
-let rec nth =
+(* Data at position n (0-based) *)
+let nth =
   fun ll n ->
-  failwith "implement"
+  let rec helper no i =
+    match no with
+    | None -> failwith "nth: index out of bounds"
+    | Some nd -> if i = 0 then nd.data else helper nd.next (i - 1)
+  in
+  if n < 0 then failwith "nth: index out of bounds" else helper ll.head n
 
-let rec last =
+(* Data in the last node *)
+let last =
   fun ll ->
-  failwith "implement"
+  let rec helper nd =
+    match nd.next with
+    | None -> nd.data
+    | Some n -> helper n
+  in
+  match ll.head with
+  | None -> failwith "last: empty list"
+  | Some nd -> helper nd
 
 let rec append =
   fun ll1 ll2 ->
@@ -61,7 +75,11 @@ let rec append =
 
 
 
-let rec string_of_ll =
+let string_of_ll =
   fun ll to_string ->
-  failwith "implement"
+  let rec helper no =
+    match no with
+    | None -> []
+    | Some n -> to_string n.data :: helper n.next
+  in "[" ^ String.concat ";" (helper ll.head) ^ "]"
     

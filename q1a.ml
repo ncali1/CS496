@@ -44,9 +44,8 @@ let rec no_dups l =
     else h :: no_dups t 
 
 
-let rec nodes g =
-  (**no_dups @@ List.flatten @@ List.map (fun (src, tgt) -> [src;tgt]) g **)
-  failwith "yo"
+let nodes g =
+  no_dups @@ List.flatten @@ List.map (fun (src, tgt) -> [src;tgt]) g
 
 (** [degree g]  returns the degree of [g]. The degree of a graph is 
     the maximum number of outgoing edges that any node has. 
@@ -79,5 +78,13 @@ let rec remove g n =
    *)
 
 let reachable g n =
-  failwith "implement"
+  (* Depth-first search; each node is listed once. n itself is included
+     only if it can be reached again (e.g. through a cycle). *)
+  let rec visit seen todo =
+    match todo with
+    | [] -> List.rev seen
+    | x::rest ->
+      let next = List.filter (fun y -> not (List.mem y seen)) (outgoing_nodes g x) in
+      visit (List.rev_append next seen) (next @ rest)
+  in visit [] [n]
 
